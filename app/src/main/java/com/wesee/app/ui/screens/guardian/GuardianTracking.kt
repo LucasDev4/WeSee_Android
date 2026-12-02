@@ -118,19 +118,18 @@ class GuardianTracking(private val userStore: UserStore) {
    fun dispositivo(): Dispositivo? = status?.let {
     Dispositivo(
         status = tr(
-            if (it.connected)
+            if (it.connected) {
                 R.string.status_connected
-            else
+            } else {
                 R.string.status_no_signal
+            }
         ),
         conectado = it.connected,
         bateria = it.batteryPercent ?: 0,
-        carregando = false,
         localizacaoAtivada = it.locationActive,
         iaAtivada = it.aiActive,
     )
 }
-
     suspend fun refreshLocation() {
         val person = selected ?: return
         val token = userStore.token ?: return
