@@ -2,19 +2,20 @@ package com.wesee.app.data
 
 data class Responsavel(val nome: String)
 
-/** Pessoa acompanhada, como as telas do Responsável a exibem. latitude/longitude = null quando ainda não há localização. */
 data class PessoaAcompanhada(
-    val nome: String, val endereco: String, val ultimaAtualizacao: String,
-    val latitude: Double?, val longitude: Double?,
+    val nome: String,
+    val endereco: String,
+    val ultimaAtualizacao: String,
+    val latitude: Double?,
+    val longitude: Double?,
 )
 
-/**
- * Status REAL do aparelho do PCD, como o último que o aparelho enviou ao backend. Campos null = o aparelho não informou.
- * [conectado] é decidido pelo servidor (enviou dados há pouco). [status] é o texto já traduzido.
- */
 data class Dispositivo(
-    val status: String, val conectado: Boolean, val bateria: Int?, val carregando: Boolean,
-    val localizacaoAtivada: Boolean?, val iaAtivada: Boolean?,
+    val status: String,
+    val bateria: Int,
+    val localizacaoAtivada: Boolean,
+    val iaAtivada: Boolean,
+    val conectado: Boolean = true,
 )
 
 data class Alerta(val id: Int, val tipo: String, val titulo: String, val descricao: String, val horario: String)
