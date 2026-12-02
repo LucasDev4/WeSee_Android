@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da splash: os "olhos" do WeSee em branco, com as pupilas na cor da marca, centralizados em uma área 288dp (padrão da
+     splash do Android 12). Cabe no círculo de 192dp que o sistema deixa visível. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="67.4" android:translateY="110.8">
+        <path android:fillColor="#FFFFFF" android:pathData="M116 63.5C116 94.1518 93.3904 102 65.5 102C37.6096 102 15 94.1518 15 63.5C15 32.8482 37.6096 8 65.5 8C93.3904 8 116 32.8482 116 63.5Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M243 63.5C243 94.1518 220.39 103 192.5 103C164.61 103 142 94.1518 142 63.5C142 32.8482 164.61 8 192.5 8C220.39 8 243 32.8482 243 63.5Z" />
+        <path android:fillColor="#004789" android:pathData="M68.0,72 a18.5,17 0 1,0 37.0,0 a18.5,17 0 1,0 -37.0,0 Z" />
+        <path android:fillColor="#004789" android:pathData="M148.0,72 a18.5,17 0 1,0 37.0,0 a18.5,17 0 1,0 -37.0,0 Z" />
+    </group>
+</vector>
