@@ -333,7 +333,15 @@ private fun FaqItem(question: String, answer: String) {
         Appear(expanded) {
             Column {
                 Spacer(Modifier.height(8.dp))
-                WeSeeText(answer, WeSeeMid, 13, Modifier.fillMaxWidth(), lineHeight = 19, textAlign = TextAlign.Start)
+            WeSeeText(
+                text = answer,
+                color = WeSeeMid,
+                fontSize = 13,
+                fontWeight = FontWeight.Normal,
+                modifier = Modifier.fillMaxWidth(),
+                lineHeight = 19,
+                textAlign = TextAlign.Start,
+            )
             }
         }
     }
