@@ -449,4 +449,20 @@
     <string name="maps_steps_shown">Etapas da rota visíveis</string>
     <string name="maps_steps_hidden">Etapas da rota ocultas</string>
     <string name="maps_steps_none">Sem etapas disponíveis</string>
+    <!-- Alertas demonstrativos -->
+    <string name="demo_alert_1_title">Rota diferente</string>
+    <string name="demo_alert_1_desc">A pessoa saiu do trajeto habitual.</string>
+    <string name="demo_alert_1_time">Há 5 minutos</string>
+    
+    <string name="demo_alert_2_title">Chegada ao destino</string>
+    <string name="demo_alert_2_desc">A pessoa chegou ao destino informado.</string>
+    <string name="demo_alert_2_time">Há 12 minutos</string>
+    
+    <string name="demo_alert_3_title">Saída da residência</string>
+    <string name="demo_alert_3_desc">A pessoa saiu da residência.</string>
+    <string name="demo_alert_3_time">Há 30 minutos</string>
+    
+    <string name="demo_notif_1">%1$s iniciou uma nova rota.</string>
+    <string name="demo_notif_2">%1$s chegou ao destino.</string>
+    <string name="demo_notif_3">%1$s saiu da residência.</string>
 </resources>
