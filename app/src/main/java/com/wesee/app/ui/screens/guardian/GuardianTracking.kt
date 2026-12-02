@@ -117,9 +117,16 @@ class GuardianTracking(private val userStore: UserStore) {
     /** Status real em formato de tela, ou null se o aparelho ainda não enviou nada. */
     fun dispositivo(): Dispositivo? = status?.let {
         Dispositivo(
-            status = tr(if (it.connected) R.string.status_connected else R.string.status_no_signal),
-            conectado = it.connected, bateria = it.batteryPercent, carregando = it.charging == true,
-            localizacaoAtivada = it.locationActive, iaAtivada = it.aiActive,
+            status = tr(
+                if (it.connected)
+                    R.string.status_connected
+                else
+                    R.string.status_no_signal
+            ),
+            conectado = it.connected,
+            bateria = it.batteryPercent,
+            localizacaoAtivada = it.locationActive,
+            iaAtivada = it.aiActive,
         )
     }
 
