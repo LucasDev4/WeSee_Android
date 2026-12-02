@@ -17,13 +17,16 @@ enum class AppLanguage(val tag: String, val locale: Locale, val shortLabel: Stri
     EN("en", Locale.US, "EN");
 
     companion object {
-        fun fromTag(tag: String?): AppLanguage = values().firstOrNull { it.tag == tag } ?: PT
+        fun fromTag(tag: String?): AppLanguage =
+            values().firstOrNull { it.tag == tag } ?: PT
     }
 }
 
 /**
- * Preferências do APP (não do aparelho): idioma, tema e notificações. Ficam em um arquivo próprio ("wesee_settings"),
- * que NÃO é apagado no logout. Os valores são estados do Compose: ao mudar, todas as telas que os leem recompõem na hora.
+ * Preferências do app: idioma, tema e notificações.
+ * Ficam em um arquivo próprio ("wesee_settings"), que NÃO é apagado no logout.
+ * Os valores são estados do Compose: ao mudar, todas as telas que os leem recompõem na hora.
+ *
  * Padrões: Português (Brasil), tema claro, notificações ativadas.
  */
 object AppSettings {
@@ -32,12 +35,19 @@ object AppSettings {
     private const val KEY_DARK = "dark_theme"
     private const val KEY_NOTIFICATIONS = "notifications_enabled"
 
-    var language by mutableStateOf(AppLanguage.PT)
-        private set
-    var darkTheme by mutableStateOf(false)
-        private set
-    var notificationsEnabled by mutableStateOf(true)
-        private set
+    // Estado mutável privado; as propriedades públicas abaixo são somente para leitura.
+    private var languageState by mutableStateOf(AppLanguage.PT)
+    private var darkThemeState by mutableStateOf(false)
+    private var notificationsEnabledState by mutableStateOf(true)
+
+    val language: AppLanguage
+        get() = languageState
+
+    val darkTheme: Boolean
+        get() = darkThemeState
+
+    val notificationsEnabled: Boolean
+        get() = notificationsEnabledState
 
     private var prefs: SharedPreferences? = null
     private var appContext: Context? = null
@@ -46,34 +56,36 @@ object AppSettings {
     /** Carrega as preferências salvas. Chamar uma vez, antes de desenhar a tela (MainActivity.onCreate). */
     fun init(context: Context) {
         if (prefs != null) return
+
         val app = context.applicationContext
         appContext = app
         val p = app.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         prefs = p
-        language = AppLanguage.fromTag(p.getString(KEY_LANGUAGE, null))
-        darkTheme = p.getBoolean(KEY_DARK, false)
-        notificationsEnabled = p.getBoolean(KEY_NOTIFICATIONS, true)
+
+        languageState = AppLanguage.fromTag(p.getString(KEY_LANGUAGE, null))
+        darkThemeState = p.getBoolean(KEY_DARK, false)
+        notificationsEnabledState = p.getBoolean(KEY_NOTIFICATIONS, true)
     }
 
     fun setLanguage(value: AppLanguage) {
-        language = value
+        languageState = value
         prefs?.edit()?.putString(KEY_LANGUAGE, value.tag)?.apply()
     }
 
     fun setDarkTheme(value: Boolean) {
-        darkTheme = value
+        darkThemeState = value
         prefs?.edit()?.putBoolean(KEY_DARK, value)?.apply()
     }
 
-    /** Só guarda a preferência: o app ainda NÃO envia notificações reais (e por isso não pede a permissão de notificações). */
+    /** Só guarda a preferência: o app ainda NÃO envia notificações reais. */
     fun setNotificationsEnabled(value: Boolean) {
-        notificationsEnabled = value
+        notificationsEnabledState = value
         prefs?.edit()?.putBoolean(KEY_NOTIFICATIONS, value)?.apply()
     }
 
     /**
-     * Texto no idioma escolhido para código FORA de composables (voz, mensagens de estado, erros de rede...).
-     * Lê [language]: dentro de um composable, a leitura faz a tela recompor quando o idioma muda.
+     * Texto no idioma escolhido para código FORA de composables
+     * (voz, mensagens de estado, erros de rede...).
      */
     fun string(@StringRes id: Int, vararg args: Any): String {
         val res = resourcesFor(language)
@@ -82,18 +94,26 @@ object AppSettings {
 
     private fun resourcesFor(lang: AppLanguage): Resources {
         resourcesCache[lang]?.let { return it }
+
         val app = appContext ?: error("AppSettings.init(context) não foi chamado")
-        val cfg = Configuration(app.resources.configuration).apply { setLocale(lang.locale) }
-        return app.createConfigurationContext(cfg).resources.also { resourcesCache[lang] = it }
+        val cfg = Configuration(app.resources.configuration).apply {
+            setLocale(lang.locale)
+        }
+
+        return app.createConfigurationContext(cfg).resources
+            .also { resourcesCache[lang] = it }
     }
 
     /**
-     * Contexto cujos recursos (strings.xml / values-en) seguem o idioma do app, SEM mexer no idioma do aparelho.
-     * É um ContextWrapper: continua sendo possível chegar à Activity (findActivity()).
+     * Contexto cujos recursos (strings.xml / values-en) seguem o idioma do app,
+     * sem alterar o idioma do aparelho.
      */
     fun localizedContext(base: Context, lang: AppLanguage): Context {
-        val cfg = Configuration(base.resources.configuration).apply { setLocale(lang.locale) }
+        val cfg = Configuration(base.resources.configuration).apply {
+            setLocale(lang.locale)
+        }
         val localizedResources = base.createConfigurationContext(cfg).resources
+
         return object : ContextWrapper(base) {
             override fun getResources(): Resources = localizedResources
         }
@@ -101,4 +121,5 @@ object AppSettings {
 }
 
 /** Atalho: texto no idioma do app para código que não é composable. */
-fun tr(@StringRes id: Int, vararg args: Any): String = AppSettings.string(id, *args)
+fun tr(@StringRes id: Int, vararg args: Any): String =
+    AppSettings.string(id, *args)
