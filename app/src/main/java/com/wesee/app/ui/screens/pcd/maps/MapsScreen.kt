@@ -281,7 +281,7 @@ fun PcdMapsScreen() {
             val zoomInLabel = stringResource(R.string.maps_action_zoom_in)
             val zoomOutLabel = stringResource(R.string.maps_action_zoom_out)
             GoogleMap(
-                Modifier.fillMaxSize().semantics {
+                modifier = Modifier.fillMaxSize().semantics {
                     contentDescription = mapDesc
                     stateDescription = locationState
                     customActions = listOf(
