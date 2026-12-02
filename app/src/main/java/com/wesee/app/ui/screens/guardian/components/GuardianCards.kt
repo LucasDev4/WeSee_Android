@@ -156,12 +156,12 @@ fun StatusCard(dispositivo: Dispositivo?, pessoa: PessoaAcompanhada, modifier: M
     val off = stringResource(R.string.state_off)
     val rows = listOf(
         Triple(stringResource(R.string.status_device), dispositivo?.status ?: unavailable, dispositivo?.conectado == true),
-        Triple(
-            stringResource(R.string.status_battery),
-            if (battery != null && battery > 20) unavailable
-            else "$battery%",,
-            battery != null && (battery > 20 || dispositivo?.carregando == true),
-        ),
+            Triple(
+        stringResource(R.string.status_battery),
+        if (battery == null) unavailable
+        else "$battery%",
+        battery != null && (battery > 20 || dispositivo?.carregando == true),
+    ),
         Triple(stringResource(R.string.status_location), dispositivo?.localizacaoAtivada?.let { if (it) on else off } ?: unavailable, dispositivo?.localizacaoAtivada == true),
         Triple(stringResource(R.string.status_ai), dispositivo?.iaAtivada?.let { if (it) on else off } ?: unavailable, dispositivo?.iaAtivada == true),
     )
