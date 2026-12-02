@@ -124,7 +124,7 @@ class GuardianTracking(private val userStore: UserStore) {
                     R.string.status_no_signal
             ),
             conectado = it.connected,
-            bateria = it.batteryPercent ?: 0,,
+            bateria = it.batteryPercent ?: 0,
             localizacaoAtivada = it.locationActive,
             iaAtivada = it.aiActive,
         )
