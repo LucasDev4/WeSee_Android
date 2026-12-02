@@ -41,7 +41,6 @@ data class PcdNav(
 )
 val LocalPcdNav = staticCompositionLocalOf { PcdNav() }
 
-@Composable
 /**
  * Uma aba. O texto visível é o rótulo de sempre; para o TalkBack o nome é [accessibleName] (no idioma do app) e o estado
  * "selecionado" vem de selectable(Role.Tab): o nome é lido UMA vez ("Início, aba, selecionada") e o ícone é decorativo.
