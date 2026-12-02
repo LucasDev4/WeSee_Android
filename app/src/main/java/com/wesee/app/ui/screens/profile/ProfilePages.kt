@@ -331,19 +331,18 @@ private fun FaqItem(question: String, answer: String) {
             WeSeeText(if (expanded) "−" else "+", WeSeeAccent, 24, FontWeight.Bold)
         }
         Appear(expanded) {
-            Column {
-                Spacer(Modifier.height(8.dp))
-           fun WeSeeText(
-                text: String,
-                color: Color,
-                size: Int,
-                weight: FontWeight = FontWeight.Normal,
-                modifier: Modifier = Modifier,
-                lineHeight: Int? = null,
-                textAlign: TextAlign = TextAlign.Center,
-            )
-            }
-        }
+    Column {
+        Spacer(Modifier.height(8.dp))
+        WeSeeText(
+            answer,
+            WeSeeMid,
+            13,
+            modifier = Modifier.fillMaxWidth(),
+            lineHeight = 19,
+            textAlign = TextAlign.Start,
+        )
+    }
+}
     }
 }
 
