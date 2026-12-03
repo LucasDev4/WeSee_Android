@@ -25,6 +25,9 @@ import kotlinx.coroutines.delay
 import com.wesee.app.R
 import com.wesee.app.settings.tr
 
+/** "-23.56140, -46.65590": coordenadas reais, usadas no lugar do endereço quando a geocodificação reversa falha. */
+private fun coordinatesText(p: LatLng): String = String.format(java.util.Locale.US, "%.5f, %.5f", p.latitude, p.longitude)
+
 /** "Atualizado há 5 min". A idade vem calculada pelo SERVIDOR (não depende do relógio do celular). */
 fun formatUpdatedAge(seconds: Long): String {
     val s = maxOf(0L, seconds)
@@ -186,7 +189,8 @@ class GuardianTracking(private val userStore: UserStore) {
             loading -> tr(R.string.loading)
             selected == null -> tr(R.string.guardian_none_linked)
             l == null -> tr(R.string.guardian_location_unavailable)
-            else -> address ?: if (addressFailed) tr(R.string.address_failed) else tr(R.string.address_loading)
+            // sem endereço, mostra ao menos a posição real (coordenadas): o responsável sabe onde a pessoa está
+            else -> address ?: if (addressFailed) tr(R.string.address_failed_coords, coordinatesText(l.latLng)) else tr(R.string.address_loading)
         }
         return PessoaAcompanhada(nome, endereco, if (l == null) "" else updatedLabel, l?.latLng?.latitude, l?.latLng?.longitude)
     }

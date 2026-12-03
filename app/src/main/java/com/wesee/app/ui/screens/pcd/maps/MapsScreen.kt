@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.Dash
+import com.google.android.gms.maps.model.Gap
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.GoogleMap
@@ -90,6 +92,8 @@ private val ButtonText = Color.White.copy(alpha = 0.6f)
 private val RouteColor = Color(0xFF7FB4F9)
 /** Rota que NÃO é de pedestre (servidor sem perfil de caminhada confirmado): cor de alerta, nunca a cor da rota a pé. */
 private val NonWalkingColor = Color(0xFFE53935)
+/** Rota APROXIMADA em linha reta (servidor de rotas indisponível): tracejada e em laranja, nunca parecida com a rota a pé. */
+private val ApproxColor = Color(0xFFFFA726)
 
 @Composable
 private fun PillButton(label: String, icon: Int, iconWidth: Int, enabled: Boolean = true, stateText: String? = null, onClick: () -> Unit = {}) {
@@ -103,6 +107,24 @@ private fun PillButton(label: String, icon: Int, iconWidth: Int, enabled: Boolea
         Image(painterResource(icon), null, Modifier.width(iconWidth.dp))
         Spacer(Modifier.width(8.dp))
         WeSeeText(label, ButtonText, 12, FontWeight.SemiBold)
+    }
+}
+
+/** Ação principal depois de escolher o destino: largura total (alvo de toque grande) e estado falado para o TalkBack. */
+@Composable
+private fun CalculateRouteButton(label: String, enabled: Boolean, stateText: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)
+            .feedbackClickable(enabled = enabled, onClick = onClick)
+            .semantics { if (stateText != null) stateDescription = stateText }
+            .clip(RoundedCornerShape(50)).background(WeSeeBlue)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.ic_turn_right), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        WeSeeText(label, Color.White, 15, FontWeight.Bold)
     }
 }
 
@@ -250,14 +272,24 @@ fun PcdMapsScreen() {
         scope.launch { state.search(user) }
     }
 
-    // rota: origem = posição atual, destino = lugar escolhido (recalcula só quando o destino muda ou a 1ª posição chega)
-    LaunchedEffect(state.destination, user != null) {
-        if (state.destination != null && user != null) state.calculateRoute(user)
-    }
+    // rota: origem = posição atual, destino = lugar escolhido. Só é calculada quando a pessoa toca em "Calcular rota"
+    // (botão no card inferior), assim cada consulta ao servidor é uma ação confirmada.
     // centraliza na posição atual (uma vez)
     LaunchedEffect(user, mapLoaded) {
         if (user != null && mapLoaded && !centered && state.destination == null) {
             camera.animate(CameraUpdateFactory.newLatLngZoom(user, 16f)); centered = true
+        }
+    }
+    // ao escolher o destino (antes de calcular a rota), mostra o destino no mapa junto com a posição atual
+    LaunchedEffect(state.destination, mapLoaded) {
+        val d = state.destination ?: return@LaunchedEffect
+        if (!mapLoaded) return@LaunchedEffect
+        val u = user
+        if (u == null) {
+            camera.animate(CameraUpdateFactory.newLatLngZoom(d.latLng, 15f))
+        } else {
+            val b = LatLngBounds.builder().include(u).include(d.latLng).build()
+            try { camera.animate(CameraUpdateFactory.newLatLngBounds(b, padPx)) } catch (e: IllegalStateException) { }
         }
     }
     // ajusta o zoom para mostrar a rota inteira
@@ -301,7 +333,14 @@ fun PcdMapsScreen() {
                 onMapLoaded = { mapLoaded = true },
             ) {
                 state.destination?.let { d -> Marker(state = remember(d) { MarkerState(d.latLng) }, title = d.title) }
-                state.route?.let { Polyline(points = it.points, color = if (it.walking) RouteColor else NonWalkingColor, width = 14f) }
+                state.route?.let {
+                    Polyline(
+                        points = it.points,
+                        color = when { it.approximate -> ApproxColor; it.walking -> RouteColor; else -> NonWalkingColor },
+                        width = 14f,
+                        pattern = if (it.approximate) listOf(Dash(36f), Gap(24f)) else null,
+                    )
+                }
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - mapAlpha }.background(Color(0xFF0B1622)))
 
@@ -345,9 +384,10 @@ fun PcdMapsScreen() {
                 val dest = state.destination
                 val summary = when {
                     dest == null -> stringResource(R.string.maps_select_destination)
+                    r != null && r.approximate -> stringResource(R.string.maps_route_summary_approx, dest.title, formatDistance(r.distanceMeters), spokenDuration(r.durationSeconds))
                     r != null -> stringResource(R.string.maps_route_summary, dest.title, formatDistance(r.distanceMeters), spokenDuration(r.durationSeconds))
                     state.routing -> stringResource(R.string.maps_selected_calculating, dest.title)
-                    else -> stringResource(R.string.maps_selected, dest.title)
+                    else -> stringResource(R.string.maps_selected_tap_calculate, dest.title)
                 }
                 Row(Modifier.clearAndSetSemantics { contentDescription = summary; liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.Top) {
                     WeSeeText(state.destination?.title ?: stringResource(R.string.maps_select_destination), WeSeeInk, 24, FontWeight.Bold, Modifier.weight(1f),
@@ -367,7 +407,12 @@ fun PcdMapsScreen() {
                         }
                     }
                 }
-                if (r?.warning != null) {
+                if (r != null && r.approximate) {
+                    WeSeeText(stringResource(R.string.route_approx_warning), ApproxColor, 10, FontWeight.Bold, Modifier.padding(top = 4.dp), textAlign = TextAlign.Start)
+                    r.fallbackReason?.takeIf { it.isNotBlank() }?.let { why ->
+                        WeSeeText(why, WeSeeMid, 9, textAlign = TextAlign.Start, modifier = Modifier.padding(top = 2.dp))
+                    }
+                } else if (r?.warning != null) {
                     WeSeeText(stringResource(R.string.route_non_walking_warning), NonWalkingColor, 10, FontWeight.Bold, Modifier.padding(top = 4.dp), textAlign = TextAlign.Start)
                 }
                 state.routeError?.let { err ->
@@ -391,6 +436,22 @@ fun PcdMapsScreen() {
                 WeSeeText(stringResource(R.string.maps_attribution), WeSeeMid, 8, textAlign = TextAlign.Start,
                     modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(10.dp))
+                // "Calcular rota": aparece quando há destino. Desabilitado enquanto calcula ou sem a posição atual (origem).
+                Appear(state.destination != null) {
+                    Column {
+                        val calcStateText = when {
+                            state.routing -> stringResource(R.string.maps_calculating)
+                            user == null -> stringResource(R.string.maps_waiting_location)
+                            else -> null
+                        }
+                        CalculateRouteButton(
+                            label = stringResource(when { state.routing -> R.string.maps_calculating; r != null -> R.string.maps_recalculate_route; else -> R.string.maps_calculate_route }),
+                            enabled = user != null && !state.routing,
+                            stateText = calcStateText,
+                        ) { user?.let { origin -> scope.launch { state.calculateRoute(origin) } } }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val stepsAvailable = r != null && r.steps.isNotEmpty()
                     PillButton(

@@ -128,19 +128,31 @@ data class AddressState(val address: AddressInfo?, val failed: Boolean)
 /**
  * Endereço aproximado de [point] via backend (geocodificação reversa). Só consulta de novo quando a pessoa se moveu
  * ao menos [minMeters]: poupa bateria, rede e o limite de uso do Nominatim.
+ *
+ * Se a consulta FALHAR (servidor acordando, provedor ocupado, rede), ela é repetida sozinha com espera crescente
+ * (10 s, 20 s, 40 s, depois a cada 60 s): antes, com a pessoa parada, nenhuma posição nova chegava e o endereço ficava
+ * "indisponível" para sempre. "Sem endereço para este ponto" (400/404) não é repetido: o resultado seria o mesmo.
  */
 @Composable
 fun rememberAddress(point: LatLng?, token: String?, minMeters: Float = 50f): State<AddressState> {
     val state = remember { mutableStateOf(AddressState(null, false)) }
     var last by remember { mutableStateOf<LatLng?>(null) }
-    LaunchedEffect(point) {
+    // falhas seguidas: mudar este valor reinicia o efeito e repete a consulta mesmo sem posição nova
+    var failures by remember { mutableStateOf(0) }
+    LaunchedEffect(point, failures) {
         val p = point ?: return@LaunchedEffect
         val t = token ?: return@LaunchedEffect
         val previous = last
         if (previous != null && distanceMeters(previous, p) < minMeters) return@LaunchedEffect
         when (val r = AtlasApi.reverseGeocode(t, p)) {
-            is ApiResult.Success -> { state.value = AddressState(r.value, false); last = p }
-            is ApiResult.Error -> state.value = state.value.copy(failed = true)
+            is ApiResult.Success -> { state.value = AddressState(r.value, false); last = p; failures = 0 }
+            is ApiResult.Error -> {
+                state.value = state.value.copy(failed = true)
+                if (r.code != 400 && r.code != 404) {
+                    delay(minOf(60_000L, 10_000L shl failures.coerceAtMost(3)))
+                    failures++
+                }
+            }
         }
     }
     return state

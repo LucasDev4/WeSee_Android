@@ -97,8 +97,11 @@ Para editar textos/tamanhos dos cards: só `NaviChatData.kt`.
 ## Pesquisa de destino, rota e localização (via backend)
 O app **não** fala com Nominatim/OSRM: tudo passa pelo backend (`AtlasApi.searchPlaces / reverseGeocode / route / publishLocation / pcdLocation`).
 - **Mapas do PCD** (`MapsScreen.kt` + `MapsState.kt`): digite o destino e toque em *Buscar* (ou na tecla de busca). Não há autocomplete a cada tecla (o Nominatim público não permite).
-  Escolha um resultado → a rota é pedida com a posição real (Fused Location) → o Google Maps desenha a `Polyline`; *Direção* mostra as etapas.
-- **Rota a pé**: enquanto o backend não confirmar um servidor OSRM com perfil de pedestre (`OSRM_WALKING_CONFIRMED`), o app mostra a mensagem do backend em vez de uma rota. Rota de carro nunca é exibida como caminhada. A rota não garante calçada acessível nem travessia segura.
+  Escolha um resultado → aparece o botão **Calcular rota** (largura total; vira *Recalcular rota* depois) → a rota é pedida com a posição real (Fused Location) → o Google Maps desenha a `Polyline`; *Direção* mostra as etapas.
+- **Rota a pé**: enquanto o backend não confirmar um servidor OSRM com perfil de pedestre (`OSRM_WALKING_CONFIRMED`) — ou se o servidor de rotas estiver fora do ar, com falha de rede, 429 ou 5xx — o app monta uma **rota aproximada em linha reta** (`maps/ApproxRoute.kt`):
+  distância, tempo estimado a pé (~4,5 km/h) e direção da bússola ("Siga em direção ao nordeste por 1,2 km"). Ela é desenhada **tracejada e em laranja**, com aviso fixo de que NÃO segue ruas nem calçadas, e mostra o motivo informado pelo servidor.
+  "Não há rota" (404) e pedido inválido (400) continuam sendo erros, sem linha reta. Rota de carro nunca é exibida como caminhada. A rota não garante calçada acessível nem travessia segura.
+- **Endereço indisponível**: se a geocodificação reversa falhar, o app repete a consulta sozinho (10 s, 20 s, 40 s, depois a cada 60 s; `rememberAddress`). O responsável, sem endereço, vê as coordenadas reais da pessoa.
 - **Home do PCD**: endereço aproximado real (geocodificação reversa). **Compartilhamento**: com o app aberto, o PCD envia a posição a cada ~60 s (`PcdLocationSharing`); o backend só guarda se houver responsável vinculado com permissão de localização. Não há localização em segundo plano.
 - Exibe a atribuição "Dados © colaboradores do OpenStreetMap".
 

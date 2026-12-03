@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.gms.maps.model.LatLng
+import com.wesee.app.maps.ApproxRoute
 import com.wesee.app.network.ApiResult
 import com.wesee.app.network.AtlasApi
 import com.wesee.app.network.GeoPlace
@@ -71,9 +72,15 @@ class MapsState(private val tokenProvider: () -> String?) {
         routing = false
     }
 
-    /** Calcula a rota da posição atual até o destino. Limpa a rota anterior antes de pedir a nova. */
+    /**
+     * Calcula a rota da posição atual até o destino (botão "Calcular rota"). Limpa a rota anterior antes de pedir a nova.
+     * Se o servidor de rotas estiver fora do ar / ainda não habilitado para pedestres (falha de infraestrutura, não "sem
+     * caminho"), monta uma rota APROXIMADA em linha reta ([ApproxRoute]) com o motivo, para a pessoa ainda ter distância,
+     * tempo estimado e direção. Erros do tipo "não há rota" (404) ou pedido inválido (400) continuam sendo erros.
+     */
     suspend fun calculateRoute(origin: LatLng) {
         val dest = destination ?: return
+        if (routing) return
         val token = tokenProvider()
         if (token == null) {
             route = null
@@ -90,11 +97,18 @@ class MapsState(private val tokenProvider: () -> String?) {
         when (r) {
             is ApiResult.Success -> route = r.value
             is ApiResult.Error -> {
-                route = null
-                routeError = r.userMessage()
+                if (r.allowsApproximateRoute()) {
+                    route = ApproxRoute.build(origin, dest.latLng, r.userMessage())
+                } else {
+                    route = null
+                    routeError = r.userMessage()
+                }
             }
         }
     }
+
+    /** Falha do servidor/rede (sem conexão, resposta inválida, 429, 5xx): vale a rota de referência. 400/401/403/404 não. */
+    private fun ApiResult.Error.allowsApproximateRoute(): Boolean = code == -1 || code == -2 || code == 429 || code in 500..599
 
     fun clear() {
         searchGeneration++

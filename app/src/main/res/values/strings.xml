@@ -465,4 +465,21 @@
     <string name="demo_notif_1">%1$s iniciou uma nova rota.</string>
     <string name="demo_notif_2">%1$s chegou ao destino.</string>
     <string name="demo_notif_3">%1$s saiu da residência.</string>
+
+    <!-- Rota: botão Calcular rota, rota aproximada em linha reta e endereço indisponível -->
+    <string name="maps_calculate_route">Calcular rota</string>
+    <string name="maps_recalculate_route">Recalcular rota</string>
+    <string name="maps_selected_tap_calculate">Destino selecionado: %1$s. Toque em Calcular rota.</string>
+    <string name="maps_route_summary_approx">Rota aproximada em linha reta para %1$s: %2$s, %3$s. Ela não segue ruas.</string>
+    <string name="route_approx_warning">ATENÇÃO: rota aproximada em linha reta. Ela NÃO segue ruas, calçadas nem travessias e pode passar por obstáculos. Não confie só nela: peça ajuda ou confirme o caminho.</string>
+    <string name="route_approx_step">Siga em direção ao %1$s por %2$s (linha reta)</string>
+    <string name="compass_n">norte</string>
+    <string name="compass_ne">nordeste</string>
+    <string name="compass_e">leste</string>
+    <string name="compass_se">sudeste</string>
+    <string name="compass_s">sul</string>
+    <string name="compass_sw">sudoeste</string>
+    <string name="compass_w">oeste</string>
+    <string name="compass_nw">noroeste</string>
+    <string name="address_failed_coords">Endereço indisponível (%1$s)</string>
 </resources>

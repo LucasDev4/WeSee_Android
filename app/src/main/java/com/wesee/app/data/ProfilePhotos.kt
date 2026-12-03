@@ -5,13 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
-import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,226 +48,125 @@ object ProfilePhotos {
 
     fun bitmap(key: String): ImageBitmap? = bitmaps[key]
 
-    private fun file(ctx: Context, key: String) =
-        File(File(ctx.filesDir, "photos").apply { mkdirs() }, key.replace(':', '_') + ".jpg")
-
-    private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private suspend fun setBitmap(key: String, bmp: ImageBitmap) = withContext(Dispatchers.Main.immediate) {
-        bitmaps[key] = bmp
-    }
-
-    private suspend fun removeBitmap(key: String) = withContext(Dispatchers.Main.immediate) {
-        bitmaps.remove(key)
-    }
-
-    private suspend fun hasBitmap(key: String): Boolean = withContext(Dispatchers.Main.immediate) {
-        bitmaps.containsKey(key)
-    }
+    private fun file(ctx: Context, key: String) = File(File(ctx.filesDir, "photos").apply { mkdirs() }, key.replace(':', '_') + ".jpg")
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /**
      * Mostra o que há em disco (rápido) e depois revalida no servidor. Para [OWN], [ownerEmail] impede que a foto de uma conta
      * apareça em outra (ex.: sessão expirada e login com outro usuário sem passar pelo logout).
      */
-    suspend fun refresh(ctx: Context, key: String, token: String?, ownerEmail: String? = null) =
-        withContext(Dispatchers.IO) {
-            val prefs = prefs(ctx)
-            if (key == OWN && ownerEmail != null && prefs.getString("owner_own", null) != ownerEmail) {
-                clearKey(ctx, key)
-                prefs.edit().putString("owner_own", ownerEmail).apply()
-            }
-            val cached = file(ctx, key)
-            if (cached.exists() && !hasBitmap(key)) {
-                decode(cached)?.let { setBitmap(key, it) }
-            }
-            if (token == null) return@withContext
-            val path = if (key == OWN) "/user/me/photo" else "/api/responsavel/pcds/${key.removePrefix("pcd:")}/foto"
-            val etag = if (cached.exists()) prefs.getString("etag_$key", null) else null
-            when (val r = AtlasApi.fetchPhoto(token, path, etag)) {
-                is AtlasApi.PhotoFetch.Fresh -> store(ctx, key, r.bytes, r.etag)
-                is AtlasApi.PhotoFetch.NotModified -> Unit
-                is AtlasApi.PhotoFetch.None -> clearKey(ctx, key)
-                is AtlasApi.PhotoFetch.Failed -> if (r.error.code == 403) clearKey(ctx, key) else Unit
-            }
+    suspend fun refresh(ctx: Context, key: String, token: String?, ownerEmail: String? = null) = withContext(Dispatchers.IO) {
+        val prefs = prefs(ctx)
+        if (key == OWN && ownerEmail != null && prefs.getString("owner_own", null) != ownerEmail) {
+            clearKey(ctx, key)
+            prefs.edit().putString("owner_own", ownerEmail).apply()
         }
+        val cached = file(ctx, key)
+        if (cached.exists() && bitmaps[key] == null) decode(cached)?.let { bitmaps[key] = it }
+        if (token == null) return@withContext
+        val path = if (key == OWN) "/user/me/photo" else "/api/responsavel/pcds/${key.removePrefix("pcd:")}/foto"
+        val etag = if (cached.exists()) prefs.getString("etag_$key", null) else null
+        when (val r = AtlasApi.fetchPhoto(token, path, etag)) {
+            is AtlasApi.PhotoFetch.Fresh -> store(ctx, key, r.bytes, r.etag)
+            is AtlasApi.PhotoFetch.NotModified -> Unit
+            is AtlasApi.PhotoFetch.None -> clearKey(ctx, key)
+            is AtlasApi.PhotoFetch.Failed -> if (r.error.code == 403) clearKey(ctx, key) else Unit   // 403 = vínculo removido: não mantém a foto
+        }
+    }
 
     /** Reduz a foto escolhida, envia ao servidor e, só se o envio der certo, passa a exibi-la (Perfil e Homes). */
-    suspend fun uploadOwn(ctx: Context, token: String, ownerEmail: String, uri: Uri): ApiResult<Unit> =
-        withContext(Dispatchers.IO) {
-            val jpeg = encodeForUpload(ctx, uri)
-                ?: return@withContext ApiResult.Error(-3, tr(R.string.photo_read_failed))
-            when (val r = AtlasApi.uploadPhoto(token, jpeg)) {
-                is ApiResult.Success -> {
-                    prefs(ctx).edit().putString("owner_own", ownerEmail).apply()
-                    store(ctx, OWN, jpeg, r.value.trim().ifBlank { null })
-                    ApiResult.Success(Unit)
-                }
-                is ApiResult.Error -> r
+    suspend fun uploadOwn(ctx: Context, token: String, ownerEmail: String, uri: Uri): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val jpeg = encodeForUpload(ctx, uri) ?: return@withContext ApiResult.Error(-3, tr(R.string.photo_read_failed))
+        when (val r = AtlasApi.uploadPhoto(token, jpeg)) {
+            is ApiResult.Success -> {
+                prefs(ctx).edit().putString("owner_own", ownerEmail).apply()
+                store(ctx, OWN, jpeg, r.value.ifBlank { null })
+                ApiResult.Success(Unit)
             }
+            is ApiResult.Error -> r
         }
+    }
 
     /** Logout: apaga fotos em disco, versões e estado. A foto continua no servidor, para o próximo login. */
     fun clearAll(ctx: Context) {
         File(ctx.filesDir, "photos").deleteRecursively()
         prefs(ctx).edit().clear().apply()
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            bitmaps.clear()
-        } else {
-            Handler(Looper.getMainLooper()).post { bitmaps.clear() }
-        }
+        bitmaps.clear()
     }
 
-    private suspend fun store(ctx: Context, key: String, bytes: ByteArray, etag: String?) {
+    private fun store(ctx: Context, key: String, bytes: ByteArray, etag: String?) {
         val f = file(ctx, key)
         f.writeBytes(bytes)
-        val cleanEtag = etag?.trim()?.ifBlank { null }
-        prefs(ctx).edit().apply {
-            if (cleanEtag != null) putString("etag_$key", cleanEtag) else remove("etag_$key")
-        }.apply()
+        prefs(ctx).edit().apply { if (etag != null) putString("etag_$key", etag) else remove("etag_$key") }.apply()
         val bmp = decode(f)
-        if (bmp != null) {
-            setBitmap(key, bmp)
-        } else {
-            f.delete()
-            removeBitmap(key)
-        }
+        if (bmp != null) bitmaps[key] = bmp else { f.delete(); bitmaps.remove(key) }
     }
 
-    private suspend fun clearKey(ctx: Context, key: String) {
+    private fun clearKey(ctx: Context, key: String) {
         file(ctx, key).delete()
         prefs(ctx).edit().remove("etag_$key").apply()
-        removeBitmap(key)
+        bitmaps.remove(key)
     }
 
     private fun decode(f: File): ImageBitmap? = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            null
-        } else {
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= DISPLAY_MAX_SIDE) sample *= 2
-            BitmapFactory.decodeFile(
-                f.path,
-                BitmapFactory.Options().apply { inSampleSize = sample }
-            )?.asImageBitmap()
-        }
-    } catch (_: Throwable) {
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= DISPLAY_MAX_SIDE) sample *= 2
+        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    } catch (e: Exception) {
         null
     }
 
-    /**
-     * Copia a Uri escolhida uma única vez para arquivo temporário, decodifica com rotação EXIF corrigida
-     * (suportando HEIC/WebP/PNG/JPEG), reduz para [UPLOAD_MAX_SIDE] e gera JPEG. null = não deu para ler.
-     */
+    /** Lê a imagem escolhida, corrige a rotação (EXIF), reduz para [UPLOAD_MAX_SIDE] e gera JPEG. null = não deu para ler. */
     private fun encodeForUpload(ctx: Context, uri: Uri): ByteArray? {
-        var tempFile: File? = null
         try {
-            tempFile = File.createTempFile("wesee_upload_", ".img", ctx.cacheDir)
-            val copied = ctx.contentResolver.openInputStream(uri)?.use { input ->
-                tempFile.outputStream().use { output -> input.copyTo(output) }
+            val resolver = ctx.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= UPLOAD_MAX_SIDE) sample *= 2
+            val decoded = resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
             } ?: return null
-            if (copied <= 0L) return null
+            val rawOrientation: Int? = try {
+                resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+            } catch (e: Exception) {
+                null
+            }
+            val orientation = rawOrientation ?: ExifInterface.ORIENTATION_NORMAL
 
-            val oriented = decodeOrientedForUpload(tempFile) ?: return null
+            val m = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            }
+            val longest = maxOf(decoded.width, decoded.height)
+            if (longest > UPLOAD_MAX_SIDE) { val s = UPLOAD_MAX_SIDE.toFloat() / longest; m.postScale(s, s) }
+            val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+
+            // JPEG não tem transparência: PNG com fundo transparente vai sobre branco (em vez de ficar preto)
             val flat = Bitmap.createBitmap(oriented.width, oriented.height, Bitmap.Config.ARGB_8888)
-            try {
-                // JPEG não tem transparência: PNG com fundo transparente vai sobre branco (em vez de ficar preto)
-                Canvas(flat).apply {
-                    drawColor(AndroidColor.WHITE)
-                    drawBitmap(oriented, 0f, 0f, null)
-                }
-                if (!oriented.isRecycled) oriented.recycle()
+            Canvas(flat).apply { drawColor(AndroidColor.WHITE); drawBitmap(oriented, 0f, 0f, null) }
 
-                var quality = 85
-                var bytes: ByteArray
-                do {
-                    val out = ByteArrayOutputStream()
-                    flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                    bytes = out.toByteArray()
-                    quality -= 15
-                } while (bytes.size > 900_000 && quality >= 40)
-                return bytes
-            } finally {
-                if (!oriented.isRecycled) oriented.recycle()
-                if (!flat.isRecycled) flat.recycle()
-            }
-        } catch (_: Throwable) {
+            var quality = 85
+            var bytes: ByteArray
+            do {
+                val out = ByteArrayOutputStream()
+                flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                bytes = out.toByteArray()
+                quality -= 15
+            } while (bytes.size > 900_000 && quality >= 40)
+            return bytes
+        } catch (e: Exception) {
             return null
-        } finally {
-            tempFile?.delete()
         }
-    }
-
-    private fun decodeOrientedForUpload(file: File): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                val source = ImageDecoder.createSource(file)
-                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val longest = maxOf(info.size.width, info.size.height)
-                    if (longest > UPLOAD_MAX_SIDE && info.size.width > 0 && info.size.height > 0) {
-                        val scale = UPLOAD_MAX_SIDE.toFloat() / longest
-                        val targetW = (info.size.width * scale).toInt().coerceAtLeast(1)
-                        val targetH = (info.size.height * scale).toInt().coerceAtLeast(1)
-                        decoder.setTargetSize(targetW, targetH)
-                    }
-                }
-            } catch (_: Throwable) {
-                // Cai para o BitmapFactory caso o ImageDecoder falhe em algum formato específico
-            }
-        }
-
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= UPLOAD_MAX_SIDE) sample *= 2
-
-        val decoded = BitmapFactory.decodeFile(
-            file.path,
-            BitmapFactory.Options().apply { inSampleSize = sample }
-        ) ?: return null
-
-        val orientation = try {
-            ExifInterface(file.absolutePath).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
-        } catch (_: Throwable) {
-            ExifInterface.ORIENTATION_NORMAL
-        }
-
-        val m = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> {
-                m.postRotate(90f)
-                m.postScale(-1f, 1f)
-            }
-            ExifInterface.ORIENTATION_TRANSVERSE -> {
-                m.postRotate(270f)
-                m.postScale(-1f, 1f)
-            }
-        }
-
-        val longest = maxOf(decoded.width, decoded.height)
-        if (longest > UPLOAD_MAX_SIDE) {
-            val s = UPLOAD_MAX_SIDE.toFloat() / longest
-            m.postScale(s, s)
-        }
-
-        val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
-        if (oriented !== decoded && !decoded.isRecycled) {
-            decoded.recycle()
-        }
-        return oriented
     }
 }
 
@@ -280,10 +175,7 @@ object ProfilePhotos {
 fun rememberOwnPhoto(userStore: UserStore): ImageBitmap? {
     val context = LocalContext.current
     val token = userStore.token
-    val email = userStore.email
-    LaunchedEffect(token, email) {
-        ProfilePhotos.refresh(context, ProfilePhotos.OWN, token, email)
-    }
+    LaunchedEffect(token) { ProfilePhotos.refresh(context, ProfilePhotos.OWN, token, userStore.email) }
     return ProfilePhotos.bitmap(ProfilePhotos.OWN)
 }
 

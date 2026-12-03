@@ -10,7 +10,9 @@ import java.util.Locale
  * nada é inventado (a tela mostra só o nome da via e a distância).
  */
 fun localizedInstruction(step: RouteStepInfo): String? =
-    if (AppSettings.language == AppLanguage.PT) step.instruction?.takeIf { it.isNotBlank() } else englishInstruction(step)
+    // o trecho da rota aproximada (linha reta) já nasce traduzido no app, nos dois idiomas
+    if (AppSettings.language == AppLanguage.PT || step.maneuverType == com.wesee.app.maps.ApproxRoute.STEP_TYPE) step.instruction?.takeIf { it.isNotBlank() }
+    else englishInstruction(step)
 
 private fun englishInstruction(step: RouteStepInfo): String? {
     val type = step.maneuverType?.lowercase(Locale.ROOT) ?: return null

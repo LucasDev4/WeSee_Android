@@ -449,4 +449,21 @@
     <string name="maps_steps_shown">Route steps shown</string>
     <string name="maps_steps_hidden">Route steps hidden</string>
     <string name="maps_steps_none">No steps available</string>
+
+    <!-- Rota: botão Calcular rota, rota aproximada em linha reta e endereço indisponível -->
+    <string name="maps_calculate_route">Calculate route</string>
+    <string name="maps_recalculate_route">Recalculate route</string>
+    <string name="maps_selected_tap_calculate">Destination selected: %1$s. Tap Calculate route.</string>
+    <string name="maps_route_summary_approx">Approximate straight-line route to %1$s: %2$s, %3$s. It does not follow streets.</string>
+    <string name="route_approx_warning">WARNING: approximate straight-line route. It does NOT follow streets, sidewalks or crossings and may pass through obstacles. Do not rely on it alone: ask for help or confirm the way.</string>
+    <string name="route_approx_step">Head %1$s for %2$s (straight line)</string>
+    <string name="compass_n">north</string>
+    <string name="compass_ne">northeast</string>
+    <string name="compass_e">east</string>
+    <string name="compass_se">southeast</string>
+    <string name="compass_s">south</string>
+    <string name="compass_sw">southwest</string>
+    <string name="compass_w">west</string>
+    <string name="compass_nw">northwest</string>
+    <string name="address_failed_coords">Address unavailable (%1$s)</string>
 </resources>

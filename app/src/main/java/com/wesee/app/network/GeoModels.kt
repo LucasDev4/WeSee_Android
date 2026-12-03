@@ -33,10 +33,15 @@ data class RouteStepInfo(val instruction: String?, val streetName: String?, val 
 /**
  * Rota calculada. [walking] = false significa que o servidor NÃO está confirmado como pedestre: a tela deve mostrar
  * [warning]. [safetyNotice] lembra que a rota não garante acessibilidade nem segurança.
+ *
+ * [approximate] = true: o servidor de rotas não respondeu e o app montou uma referência em LINHA RETA (distância, tempo
+ * estimado e direção da bússola). Ela NÃO segue ruas nem calçadas; a tela mostra um aviso próprio. [fallbackReason] é o
+ * motivo informado pelo servidor (para a pessoa/responsável entender por que não há rota pelas ruas).
  */
 data class RouteData(
     val points: List<LatLng>, val distanceMeters: Int, val durationSeconds: Int, val steps: List<RouteStepInfo>,
     val walking: Boolean, val warning: String?, val safetyNotice: String?, val attribution: String?,
+    val approximate: Boolean = false, val fallbackReason: String? = null,
 )
 
 /**
