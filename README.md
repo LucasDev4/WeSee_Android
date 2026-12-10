@@ -30,7 +30,7 @@ pesquisa de endereço (Nominatim) e rotas (OSRM) passam pelo backend. Restrinja 
 A chave NÃO fica no código: use a variável de ambiente `MAPS_API_KEY` (no GitHub: Settings → Secrets and variables → Actions → New repository secret)
 ou `MAPS_API_KEY=...` em `local.properties` (já no .gitignore).
 
-## Conexão com o backend (Backend-atlas)
+## Conexão com o backend (Backend-WeSee)
 O app fala com o Spring Boot via `network/AtlasApi.kt` (`/auth/register`, `/auth/login`, `/user/me`). URL em `API_BASE_URL`:
 - Emulador: padrão `http://10.0.2.2:8080/` (nada a configurar).
 - Celular real: coloque `API_BASE_URL=http://IP-DO-SEU-PC:8080/` em `local.properties` (celular e PC na mesma rede Wi-Fi; libere a porta 8080 no firewall).
